@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Приват24</title>
+  <script>
+    (function() {
+      function checkAuth() {
+        const code = localStorage.getItem('authToken');
+        const expiresAt = localStorage.getItem('authExpiresAt');
+        if (!code || !expiresAt || new Date(expiresAt) <= new Date()) {
+          if (code && expiresAt && new Date(expiresAt) <= new Date()) {
+            localStorage.setItem('authError', 'expired');
+          }
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('authExpiresAt');
+          window.location.replace("auth.html");
+        }
+      }
+      checkAuth();
+      setInterval(checkAuth, 3000);
+    })();
+  </script>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Приват24">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    *, *::before, *::after {
+      margin: 0; padding: 0; box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;
+      background: #000000;
+      color: #fff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== PHONE FRAME ===== */
+    .phone {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #000000;
+      position: relative;
+    }
+    .scroll-area {
+      padding-bottom: 80px;
+    }
+
+
+    /* ===== NAV HEADER ===== */
+    .nav-header {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      position: relative;
+      height: 44px;
+      margin-top: 2px;
+      padding-left: 47px;
+    }
+    .nav-back {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      padding: 8px;
+    }
+    .nav-back svg {
+      width: 11px;
+      height: 19px;
+      stroke: #fff;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+    }
+    .nav-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: #fff;
+      letter-spacing: -0.1px;
+    }
+
+    /* ===== SEGMENT TABS ===== */
+    .segment {
+      display: flex;
+      margin: 10px 16px 0 16px;
+      background: rgba(118,118,128,0.24);
+      border-radius: 20px;
+      padding: 2px;
+      height: 32px;
+    }
+    .segment-item {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.55);
+      border-radius: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+      letter-spacing: -0.1px;
+    }
+    .segment-item.active {
+      background: rgba(255,255,255,0.18);
+      color: #5ac43e;
+    }
+
+    /* ===== TICKET CARD ===== */
+    .card {
+      margin: 14px 24px 0 24px;
+      background: #1c1c1e;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    /* -- Header: city info -- */
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      padding: 18px 16px 14px 16px;
+      gap: 11px;
+      position: relative;
+    }
+    .coat {
+      width: 42px;
+      height: 42px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+    }
+    .coat img {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+      display: block;
+      margin: auto;
+    }
+    .hdr-text { flex: 1; min-width: 0; padding-top: 1px; }
+    .hdr-city {
+      font-size: 13px;
+      font-weight: 400;
+      color: #fff;
+      line-height: 1.25;
+      letter-spacing: 0.1px;
+    }
+    .hdr-org {
+      font-size: 11.5px;
+      font-weight: 300;
+      color: rgba(255,255,255,0.85);
+      line-height: 1.3;
+      margin-top: 1px;
+      letter-spacing: 0.1px;
+    }
+    .hdr-series {
+      font-size: 11.5px;
+      font-weight: 300;
+      color: rgba(255,255,255,0.85);
+      line-height: 1.3;
+      letter-spacing: 0.1px;
+    }
+    .hdr-series span {
+      color: #fff;
+      font-weight: 400;
+    }
+    .hdr-wagon {
+      font-size: 11.5px;
+      font-weight: 300;
+      color: rgba(255,255,255,0.85);
+      line-height: 1.3;
+      letter-spacing: 0.1px;
+    }
+    .hdr-wagon span {
+      color: #fff;
+      font-weight: 400;
+    }
+    .hdr-info {
+      position: absolute;
+      right: 16px;
+      top: 18px;
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+    }
+
+    /* -- QR: central ticket code -- */
+    .ticket-qr-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 2px 0 5px 0;
+    }
+    .ticket-qr {
+      width: 172px;
+      height: 172px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 0;
+    }
+    .ticket-qr canvas,
+    .ticket-qr img {
+      width: 172px !important;
+      height: 172px !important;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    /* -- Details row -- */
+    .details {
+      display: flex;
+      justify-content: center;
+      padding: 7px 16px 6px 16px;
+      gap: 0;
+    }
+    .det-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      flex: 1;
+      text-align: center;
+    }
+    .det-lbl {
+      font-size: 11px;
+      font-weight: 300;
+      color: rgba(255,255,255,0.35);
+      letter-spacing: 0.3px;
+      line-height: 1;
+    }
+    .det-val {
+      font-size: 13.5px;
+      font-weight: 400;
+      color: #fff;
+      letter-spacing: 0.1px;
+      line-height: 1.3;
+    }
+
+    /* -- Green text -- */
+    .green-label {
+      padding: 10px 20px 12px 20px;
+      text-align: center;
+    }
+    .green-label span {
+      font-size: 12.5px;
+      font-weight: 300;
+      color: #5ac43e;
+      letter-spacing: 0.2px;
+      line-height: 1.3;
+    }
+
+    /* -- Timer -- */
+    .timer-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 20px 20px 20px;
+      gap: 8px;
+    }
+    .timer-display {
+      font-size: 16px;
+      font-weight: 600;
+      color: #5ac43e;
+      letter-spacing: 0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-restart {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .timer-restart svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: #5ac43e;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* ===== QR SECTION ===== */
+    .qr-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 4px 0 18px 0;
+    }
+    .qr-section canvas, .qr-section img { border-radius: 8px; }
+
+    /* ===== EDIT MODAL (bottom sheet) ===== */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+      transition: background 0.35s;
+    }
+    .modal-overlay.active { display: flex; background: rgba(0,0,0,0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #2a2a2e 0%, #1c1c1e 100%);
+      border-radius: 24px 24px 0 0;
+      padding: 0 0 env(safe-area-inset-bottom, 16px) 0;
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(.32,.72,.24,1);
+      box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
+    }
+    .modal-overlay.active .modal-box { transform: translateY(0); }
+    .modal-handle {
+      width: 40px; height: 5px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 3px;
+      margin: 12px auto 0;
+    }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 22px 12px;
+    }
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.3px;
+    }
+    .modal-close {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.45); font-size: 14px;
+      transition: background 0.15s;
+    }
+    .modal-close:active { background: rgba(255,255,255,0.18); }
+    .modal-body { padding: 0 22px; }
+    .mf-row {
+      display: flex; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .mf-row > .mf { flex: 1; min-width: 0; }
+    .mf { display: flex; flex-direction: column; gap: 6px; }
+    .mf.full { width: 100%; margin-bottom: 12px; }
+    .mf label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+    .mf input, .mf select {
+      height: 44px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.04);
+      color: #fff;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 400;
+      padding: 0 14px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .mf input:focus, .mf select:focus {
+      border-color: rgba(90,196,62,0.45);
+      background: rgba(255,255,255,0.07);
+      box-shadow: 0 0 0 3px rgba(90,196,62,0.1);
+    }
+    .mf select {
+      padding-right: 32px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='rgba(255,255,255,0.35)' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+    }
+    .mf select option { background: #2c2c2e; color: #fff; }
+    .modal-divider {
+      height: 1px;
+      background: rgba(255,255,255,0.06);
+      margin: 4px 22px 0;
+    }
+    .modal-actions {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 16px 22px 8px;
+    }
+    .modal-actions .ma-row { display: flex; gap: 8px; }
+    .modal-actions .ma-row button { flex: 1; }
+    .modal-actions button {
+      height: 46px;
+      border-radius: 14px;
+      border: none;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.1px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .modal-actions button:active { opacity: 0.7; transform: scale(0.96); }
+    .btn-modal-cancel {
+      background: rgba(255,255,255,0.07);
+      color: rgba(255,255,255,0.55);
+    }
+    .btn-modal-save {
+      background: linear-gradient(135deg, #5ac43e 0%, #3da629 100%);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(90,196,62,0.25);
+    }
+    .btn-modal-alt {
+      background: rgba(90,196,62,0.1);
+      color: #5ac43e;
+      border: 1px solid rgba(90,196,62,0.15);
+    }
+
+    /* ===== BOTTOM BAR ===== */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 390px;
+      padding: 10px 24px 16px 24px;
+      background: #000000;
+      z-index: 10;
+    }
+    .btn-scan {
+      width: 100%;
+      height: 38px;
+      border: none;
+      border-radius: 10px;
+      background: #6ec72e;
+      color: #000;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 300;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.12s;
+    }
+    .btn-scan:active { opacity: 0.75; }
+
+  </style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+
+  <!-- Status bar removed -->
+
+  <!-- Navigation -->
+  <div class="nav-header">
+    <div class="nav-back" onclick="window.location.href='home.html'"><svg viewBox="0 0 11 19"><polyline points="9.5,1.5 1.5,9.5 9.5,17.5"/></svg></div>
+    <span class="nav-title">Архів</span>
+  </div>
+
+  <div class="scroll-area">
+  <!-- Segment -->
+  <div class="segment">
+    <div class="segment-item active">Квиток</div>
+    <div class="segment-item">Проїзний</div>
+  </div>
+
+  <script>
+    function _p(n){return n<10?'0'+n:''+n;}
+    // Always use Kyiv time (UTC+3 / UTC+2 depending on DST)
+    function kyivNow() {
+      return new Date(new Date().toLocaleString('en-US', {timeZone: 'Europe/Kyiv'}));
+    }
+    var _n=kyivNow();
+    var _d0=_p(_n.getDate())+'.'+_p(_n.getMonth()+1)+'.'+_n.getFullYear();
+    var _t0=_p(_n.getHours())+':'+_p(_n.getMinutes())+':'+_p(_n.getSeconds());
+    function _rc(){var s='';for(var i=0;i<8;i++)s+=Math.floor(Math.random()*10);return s;}
+    var _s0=_rc()+', '+_rc();
+  </script>
+
+  <!-- Main ticket card -->
+  <div class="card" id="ticketCard">
+    <div class="card-header">
+      <div class="coat">
+        <img src="coat.png" alt="Герб Кременчука">
+      </div>
+      <div class="hdr-text">
+        <div class="hdr-city" id="cityName">Кременчук</div>
+        <div class="hdr-org">"КП КТУ ім. Л.Я. Левітана"</div>
+        <div class="hdr-series">Серія <span id="seriesNum"><script>document.write(_s0)</script></span></div>
+        <div class="hdr-wagon">Вагон №<span id="wagonNum">033</span></div>
+      </div>
+      <div class="hdr-info">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <circle cx="11" cy="11" r="10.5" stroke="#3478f6" stroke-width="1.3" fill="none"/>
+          <text x="11" y="15.8" text-anchor="middle" font-size="13.5" font-weight="700" fill="#3478f6" font-family="Inter,sans-serif">i</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- QR -->
+    <div class="ticket-qr-wrap">
+      <div class="ticket-qr" id="ticketQr"></div>
+    </div>
+
+    <!-- Details -->
+    <div class="details">
+      <div class="det-col">
+        <span class="det-lbl">Дата</span>
+        <span class="det-val" id="ticketDate"><script>document.write(_d0)</script></span>
+      </div>
+      <div class="det-col">
+        <span class="det-lbl">Час</span>
+        <span class="det-val" id="ticketTime"><script>document.write(_t0)</script></span>
+      </div>
+      <div class="det-col">
+        <span class="det-lbl">Пасажири</span>
+        <span class="det-val" id="ticketPass">1</span>
+      </div>
+    </div>
+
+    <!-- Green label -->
+    <div class="green-label">
+      <span>Квиток разового використання</span>
+    </div>
+    <!-- Timer -->
+    <div class="timer-wrap">
+      <span class="timer-display" id="timerDisplay">59:59</span>
+    </div>
+    <script>
+    (function(){
+      var el = document.getElementById('timerDisplay');
+      // Restore timer from localStorage (survive page navigation)
+      var saved = localStorage.getItem('timerLeft');
+      var savedAt = localStorage.getItem('timerSavedAt');
+      var left = 59*60+59;
+      if (saved !== null && savedAt !== null) {
+        var elapsed = Math.floor((Date.now() - parseInt(savedAt)) / 1000);
+        left = Math.max(0, parseInt(saved) - elapsed);
+      }
+      function pad(n){return n<10?'0'+n:''+n;}
+      function show(){
+        var timeStr = pad(Math.floor(left/60))+':'+pad(left%60);
+        el.textContent = timeStr;
+        // Sync extra cloned card timers
+        var extraTimers = document.querySelectorAll('.extra-timer-display');
+        extraTimers.forEach(function(item) {
+          item.textContent = timeStr;
+        });
+      }
+      function persist(){localStorage.setItem('timerLeft', left);localStorage.setItem('timerSavedAt', Date.now());}
+      show();
+      persist();
+      window.__timerRestart = function(){left=59*60+59;show();persist();};
+      window.__updateExtraTimers = show;
+      setInterval(function(){if(left>0){left--;show();persist();}},1000);
+    })();
+    </script>
+  </div>
+
+  <!-- Extra Tickets Container -->
+  <div id="extraTicketsContainer"></div>
+
+  </div><!-- /scroll-area -->
+
+  <!-- Bottom button -->
+  <div class="bottom-bar">
+    <button class="btn-scan" id="scanBtn">Сканувати QR-код</button>
+  </div>
+</div>
+
+<!-- Edit Modal (bottom sheet) -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <div class="modal-title">Редагувати квиток</div>
+      <button class="modal-close" id="mClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="mf-row">
+        <div class="mf"><label>Номер</label><input type="text" id="mNum" inputmode="numeric"></div>
+        <div class="mf"><label>Ціна, ₴</label><input type="text" id="mPrice" inputmode="decimal"></div>
+      </div>
+      <div class="mf-row">
+        <div class="mf"><label>Дата</label><input type="text" id="mDate" placeholder="ДД.ММ.РРРР"></div>
+        <div class="mf"><label>Час</label><input type="text" id="mTime" placeholder="ГГ:ХХ:СС"></div>
+      </div>
+      <div class="mf-row">
+        <div class="mf"><label>Пасажири</label>
+          <select id="mPass">
+            <option value="1">1 пасажир</option><option value="2">2 пасажири</option>
+            <option value="3">3 пасажири</option><option value="4">4 пасажири</option>
+            <option value="5">5 пасажирів</option><option value="6">6 пасажирів</option>
+            <option value="7">7 пасажирів</option><option value="8">8 пасажирів</option>
+            <option value="9">9 пасажирів</option><option value="10">10 пасажирів</option>
+          </select>
+        </div>
+        <div class="mf"><label>Місто</label><input type="text" id="mCity"></div>
+      </div>
+      <div class="mf full"><label>Серія квитків</label><input type="text" id="mSeries"></div>
+    </div>
+    <div class="modal-divider"></div>
+    <div class="modal-actions">
+      <button class="btn-modal-save" id="mSave">Зберегти</button>
+      <div class="ma-row">
+        <button class="btn-modal-alt" id="mTimer">⏳ Рестарт таймера</button>
+        <button class="btn-modal-alt" id="mRefreshTime">🕐 Поточний час</button>
+      </div>
+      <button class="btn-modal-cancel" id="mCancel">Скасувати</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function padZ(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtDate(d) { return padZ(d.getDate()) + '.' + padZ(d.getMonth()+1) + '.' + d.getFullYear(); }
+  function fmtTime(d) { return padZ(d.getHours()) + ':' + padZ(d.getMinutes()) + ':' + padZ(d.getSeconds()); }
+  function randCode() { var s = ''; for (var i = 0; i < 8; i++) s += Math.floor(Math.random()*10); return s; }
+  function genSeries(count) { var a = []; for (var i = 0; i < count; i++) a.push(randCode()); return a.join(', '); }
+
+  // Restore ticket from localStorage (persist across page navigation)
+  var _savedTicket = localStorage.getItem('ticketData');
+  var ticket;
+  if (_savedTicket) {
+    try { ticket = JSON.parse(_savedTicket); } catch(e) { ticket = null; }
+  }
+  if (!ticket) {
+    ticket = { number: "033", date: _d0, time: _t0, passengers: 1, price: 20, city: "Кременчук", series: _s0 };
+  }
+  if (!ticket.number) ticket.number = "033";
+  if (!ticket.passengers) ticket.passengers = 1;
+  // Always update date & time to current Kyiv time on page load
+  ticket.date = _d0;
+  ticket.time = _t0;
+
+  function renderCard() {
+    // 1. Render the main card
+    document.getElementById('wagonNum').textContent = ticket.number;
+    document.getElementById('ticketDate').textContent = ticket.date;
+    document.getElementById('ticketTime').textContent = ticket.time;
+    // Set passengers to ALWAYS be 1 on each card
+    document.getElementById('ticketPass').textContent = "1";
+    document.getElementById('cityName').textContent = ticket.city;
+    
+    // Split series list
+    var seriesList = ticket.series.split(',').map(function(s) { return s.trim(); });
+    var firstSeries = seriesList[0] || randCode();
+    document.getElementById('seriesNum').textContent = firstSeries;
+    
+    // Render QR for the main card
+    renderMainQr(firstSeries);
+    
+    // 2. Render extra cards
+    var extraContainer = document.getElementById('extraTicketsContainer');
+    extraContainer.innerHTML = '';
+    
+    var count = ticket.passengers;
+    if (count > 1) {
+      for (var i = 1; i < count; i++) {
+        var extraSeries = seriesList[i] || randCode();
+        // Clone the HTML structure of the main card, but with customized IDs
+        var extraCardHtml = `
+          <div class="card" style="margin-top: 14px;">
+            <div class="card-header">
+              <div class="coat">
+                <img src="coat.png" alt="Герб Кременчука">
+              </div>
+              <div class="hdr-text">
+                <div class="hdr-city">${ticket.city}</div>
+                <div class="hdr-org">"КП КТУ ім. Л.Я. Левітана"</div>
+                <div class="hdr-series">Серія <span>${extraSeries}</span></div>
+                <div class="hdr-wagon">Вагон №<span>${ticket.number}</span></div>
+              </div>
+              <div class="hdr-info" onclick="openEdit()">
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+                  <circle cx="11" cy="11" r="10.5" stroke="#3478f6" stroke-width="1.3" fill="none"/>
+                  <text x="11" y="15.8" text-anchor="middle" font-size="13.5" font-weight="700" fill="#3478f6" font-family="Inter,sans-serif">i</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- QR -->
+            <div class="ticket-qr-wrap">
+              <div class="ticket-qr" id="ticketQr_extra_${i}"></div>
+            </div>
+
+            <!-- Details -->
+            <div class="details">
+              <div class="det-col">
+                <span class="det-lbl">Дата</span>
+                <span class="det-val">${ticket.date}</span>
+              </div>
+              <div class="det-col">
+                <span class="det-lbl">Час</span>
+                <span class="det-val">${ticket.time}</span>
+              </div>
+              <div class="det-col">
+                <span class="det-lbl">Пасажири</span>
+                <span class="det-val">1</span>
+              </div>
+            </div>
+
+            <!-- Green label -->
+            <div class="green-label">
+              <span>Квиток разового використання</span>
+            </div>
+            <!-- Timer -->
+            <div class="timer-wrap">
+              <span class="timer-display extra-timer-display">59:59</span>
+            </div>
+          </div>
+        `;
+        extraContainer.insertAdjacentHTML('beforeend', extraCardHtml);
+        
+        // Render QR for the cloned card
+        renderExtraQr(i, extraSeries);
+      }
+    }
+    
+    // Sync newly created card timers instantly
+    if (window.__updateExtraTimers) {
+      window.__updateExtraTimers();
+    }
+  }
+
+  function renderMainQr(series) {
+    var qr = document.getElementById('ticketQr');
+    if (!qr || typeof QRCode === 'undefined') return;
+    qr.innerHTML = '';
+    var payload = [
+      'KREMENCHUK',
+      'KTU_LEVITANA',
+      'SERIES:' + series,
+      'WAGON:' + ticket.number,
+      'DATE:' + ticket.date,
+      'TIME:' + ticket.time,
+      'PASS:1'
+    ].join('|');
+    new QRCode(qr, {
+      text: payload,
+      width: 172,
+      height: 172,
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  }
+
+  function renderExtraQr(index, series) {
+    var qr = document.getElementById('ticketQr_extra_' + index);
+    if (!qr || typeof QRCode === 'undefined') return;
+    qr.innerHTML = '';
+    var payload = [
+      'KREMENCHUK',
+      'KTU_LEVITANA',
+      'SERIES:' + series,
+      'WAGON:' + ticket.number,
+      'DATE:' + ticket.date,
+      'TIME:' + ticket.time,
+      'PASS:1'
+    ].join('|');
+    new QRCode(qr, {
+      text: payload,
+      width: 172,
+      height: 172,
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  }
+
+  // Edit modal
+  var modal = document.getElementById('editModal');
+
+  function openEdit() {
+    document.getElementById('mNum').value = ticket.number;
+    document.getElementById('mPrice').value = ticket.price;
+    document.getElementById('mDate').value = ticket.date;
+    document.getElementById('mTime').value = ticket.time;
+    document.getElementById('mPass').value = ticket.passengers;
+    document.getElementById('mCity').value = ticket.city;
+    document.getElementById('mSeries').value = ticket.series;
+    modal.classList.add('active');
+  }
+
+  // (i) button
+  document.querySelector('#ticketCard .hdr-info').addEventListener('click', function() { openEdit(); });
+
+  function closeModal() { modal.classList.remove('active'); }
+  document.getElementById('mCancel').addEventListener('click', closeModal);
+  document.getElementById('mClose').addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal) closeModal();
+  });
+
+  document.getElementById('mPass').addEventListener('change', function() {
+    var count = parseInt(this.value) || 1;
+    document.getElementById('mSeries').value = genSeries(count);
+  });
+
+  function saveFields() {
+    ticket.number = document.getElementById('mNum').value;
+    ticket.price = document.getElementById('mPrice').value;
+    ticket.date = document.getElementById('mDate').value;
+    ticket.time = document.getElementById('mTime').value;
+    ticket.passengers = parseInt(document.getElementById('mPass').value) || 1;
+    ticket.city = document.getElementById('mCity').value;
+    ticket.series = document.getElementById('mSeries').value;
+    renderCard();
+    // Persist ticket
+    localStorage.setItem('ticketData', JSON.stringify(ticket));
+    localStorage.setItem('ticketPassengers', ticket.passengers);
+    localStorage.setItem('ticketDate', ticket.date);
+    localStorage.setItem('ticketTime', ticket.time);
+    localStorage.setItem('ticketPrice', ticket.price);
+  }
+
+  document.getElementById('mSave').addEventListener('click', function() {
+    saveFields();
+    closeModal();
+  });
+
+  document.getElementById('mTimer').addEventListener('click', function() {
+    saveFields();
+    if (window.__timerRestart) window.__timerRestart();
+    closeModal();
+  });
+
+  document.getElementById('mRefreshTime').addEventListener('click', function() {
+    var n = new Date();
+    document.getElementById('mTime').value = padZ(n.getHours()) + ':' + padZ(n.getMinutes()) + ':' + padZ(n.getSeconds());
+    ticket.time = document.getElementById('mTime').value;
+    saveFields();
+    renderCard();
+    if (window.__timerRestart) window.__timerRestart();
+    closeModal();
+  });
+
+  // Scan button — just visual press, no action
+  document.getElementById('scanBtn').addEventListener('click', function() {
+    this.style.opacity = '0.6';
+    var btn = this;
+    setTimeout(function() { btn.style.opacity = '1'; }, 200);
+  });
+
+  renderCard();
+
+  // ═══ Save ticket to localStorage (persist + sync for home.html) ═══
+  (function() {
+    localStorage.setItem('ticketData', JSON.stringify(ticket));
+    localStorage.setItem('ticketPassengers', ticket.passengers);
+    localStorage.setItem('ticketDate', ticket.date);
+    localStorage.setItem('ticketTime', ticket.time);
+    localStorage.setItem('ticketPrice', ticket.price);
+  })();
+
+  // Register Service Worker for PWA (force update)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(regs) {
+      regs.forEach(function(r) { r.unregister(); });
+    });
+    caches.keys().then(function(names) {
+      names.forEach(function(n) { caches.delete(n); });
+    });
+    setTimeout(function() {
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    }, 500);
+  }
+</script>
+
+</body>
+</html>
