@@ -253,11 +253,13 @@
 </div>
 
 <script>
-  // PWA Standalone Mode Check
+  // PWA Standalone Mode Check (extremely robust with URL query parameter check)
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
     window.matchMedia('(display-mode: fullscreen)').matches ||
-    window.navigator.standalone === true;
+    window.navigator.standalone === true ||
+    window.location.search.includes('pwa') ||
+    document.referrer.includes('android-app://');
 
   document.addEventListener("DOMContentLoaded", () => {
     const loginScreen = document.getElementById('login-screen');
@@ -271,6 +273,50 @@
       pwaLockScreen.style.display = 'flex';
     }
   });
+
+  // Client-side Unique Device Fingerprint (Stable HWID generation)
+  function getDeviceFingerprint() {
+    let canvasFingerprint = '';
+    try {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.textBaseline = "top";
+        ctx.font = "14px 'Arial'";
+        ctx.fillStyle = "#f60";
+        ctx.fillRect(125,1,62,20);
+        ctx.fillStyle = "#069";
+        ctx.fillText("Privat24", 2, 15);
+        ctx.fillStyle = "rgba(102, 204, 0, 0.7)";
+        ctx.fillText("TicketPWA", 4, 17);
+        canvasFingerprint = canvas.toDataURL().slice(-100);
+      }
+    } catch(e) {}
+
+    const rawId = [
+      navigator.userAgent,
+      screen.width,
+      screen.height,
+      screen.colorDepth,
+      navigator.language,
+      navigator.hardwareConcurrency || 4,
+      canvasFingerprint
+    ].join('|');
+
+    let hash = 0;
+    for (let i = 0; i < rawId.length; i++) {
+      const char = rawId.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash;
+    }
+    return 'dev_' + Math.abs(hash).toString(36);
+  }
+
+  // Set the fingerprint securely in localStorage on first run
+  if (!localStorage.getItem('deviceHWID')) {
+    localStorage.setItem('deviceHWID', getDeviceFingerprint());
+  }
+
 
   const SUPABASE_URL = "https://jxeybnpgbwolijltjnoi.supabase.co";
   const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZXlibnBnYndvbGlqbHRqbm9pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ3MTEzNTUsImV4cCI6MjEwMDI4NzM1NX0.GhP_0bLFpThWmMT9Yiq1ch-E_kcV-Cet7OuLIP1fm5M";
@@ -327,6 +373,46 @@
       const expiresAt = new Date(subscription.expires_at);
       if (expiresAt <= new Date()) {
         return { valid: false, error: "Термін дії підписки закінчився" };
+      }
+
+      // HWID Device Binding Check
+      const boundUsername = subscription.telegram_username || "";
+      let boundHWID = "";
+      let originalUsername = boundUsername;
+
+      if (boundUsername.includes("||")) {
+        const parts = boundUsername.split("||");
+        originalUsername = parts[0];
+        boundHWID = parts[1];
+      } else if (boundUsername.startsWith("dev_")) {
+        boundHWID = boundUsername;
+        originalUsername = "user";
+      }
+
+      const currentHWID = localStorage.getItem('deviceHWID') || getDeviceFingerprint();
+
+      if (boundHWID && boundHWID !== currentHWID) {
+        return { valid: false, error: "Цей код підписки вже прив'язаний до іншого пристрою!" };
+      }
+
+      // If subscription is not bound to any device yet, bind it now!
+      if (!boundHWID) {
+        const newBoundValue = (originalUsername || "user") + "||" + currentHWID;
+        const updateUrl = `${SUPABASE_URL}/rest/v1/subscriptions?code=eq.${encodeURIComponent(subscription.code)}`;
+        const updateResponse = await fetch(updateUrl, {
+          method: "PATCH",
+          headers: {
+            "apikey": SUPABASE_KEY,
+            "Authorization": `Bearer ${SUPABASE_KEY}`,
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({ telegram_username: newBoundValue })
+        });
+
+        if (!updateResponse.ok) {
+          console.error("Failed to bind device HWID to Supabase");
+        }
       }
 
       return { valid: true, expiresAt: subscription.expires_at };
