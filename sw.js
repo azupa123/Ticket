@@ -1,49 +1,61 @@
-var CACHE_NAME = 'privat24-v9';
+var CACHE_PREFIX = 'privat24-';
+var CACHE_NAME = CACHE_PREFIX + 'v14';
 var urlsToCache = [
-  '/coat.png',
-  '/stamp.png',
-  '/stamp-color.png',
-  '/icon-192.png',
-  '/icon-512.png'
+  './coat.png',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', function(event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache) {
       return cache.addAll(urlsToCache);
-    })
+    }).then(function() { return self.skipWaiting(); })
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', function(event) {
   event.waitUntil(
     caches.keys().then(function(names) {
-      return Promise.all(
-        names.filter(function(n) { return n !== CACHE_NAME; })
-             .map(function(n) { return caches.delete(n); })
-      );
-    })
+      return Promise.all(names.filter(function(name) {
+        return name.indexOf(CACHE_PREFIX) === 0 && name !== CACHE_NAME;
+      }).map(function(name) { return caches.delete(name); }));
+    }).then(function() { return self.clients.claim(); })
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', function(event) {
-  var url = event.request.url;
-  // HTML pages — always network, never cache
-  if (url.endsWith('/') || url.endsWith('.html') || url.indexOf('.html?') !== -1) {
-    event.respondWith(fetch(event.request));
-    return;
+  var request = event.request;
+  var url = new URL(request.url);
+  // Keep navigation, authentication, API traffic and third-party requests on the network.
+  if (request.method !== 'GET' || url.origin !== self.location.origin ||
+      !/\.(png|jpg|jpeg|webp|gif|svg|ico|css|js|woff2?)$/i.test(url.pathname)) return;
+
+  var cacheWrite = Promise.resolve();
+  function networkResponse() {
+    return fetch(request).then(function(result) {
+    if (result.ok && result.type === 'basic') {
+      var copy = result.clone();
+      cacheWrite = caches.open(CACHE_NAME).then(function(cache) {
+        return cache.put(request, copy);
+      }).catch(function() { /* Storage errors must not discard a network response. */ });
+    }
+      return result;
+    });
   }
-  // Everything else — network first, cache fallback
-  event.respondWith(
-    fetch(event.request).then(function(response) {
-      return caches.open(CACHE_NAME).then(function(cache) {
-        cache.put(event.request, response.clone());
-        return response;
-      });
-    }).catch(function() {
-      return caches.match(event.request);
-    })
-  );
+  function cachedResponse() {
+    return caches.open(CACHE_NAME).then(function(cache) {
+      return cache.match(request);
+    }).catch(function() { return undefined; });
+  }
+  // Images and fonts are fixed within this cache version. Reuse them immediately.
+  // Styles and scripts still check the network so new application changes appear.
+  var response = /\.(css|js)$/i.test(url.pathname)
+    ? networkResponse().catch(function() {
+        return cachedResponse().then(function(cached) { return cached || Response.error(); });
+      })
+    : cachedResponse().then(function(cached) { return cached || networkResponse(); })
+      .catch(function() { return Response.error(); });
+  event.respondWith(response);
+  event.waitUntil(response.then(function() { return cacheWrite; }));
 });
