@@ -1,10 +1,10 @@
 (function () {
   'use strict';
   const app = document.getElementById('app');
-  const page = document.body.dataset.page || 'home';
+  let page = document.body.dataset.page || 'home';
   const saved = (key, fallback = '') => localStorage.getItem(key) || fallback;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const go = route => { window.location.href = route + '.html'; };
+  const go = route => navigate(route + '.html');
   function checkAuth() {
     const token = saved('authToken');
     const expiry = saved('authExpiresAt');
@@ -84,9 +84,9 @@
     }
     return iconCache.get(name);
   };
-  const ref = time => `design-assets/photo_2026-12-08_${time}.jpg`;
   function clip(time,x,y,w,h,width,alt='') {
-    return `<span class="clip" style="aspect-ratio:${w}/${h};${width ? `width:${width}px;` : ''}"><img src="${ref(time)}" alt="${esc(alt)}" decoding="async" loading="${time==='21-44-35'?'eager':'lazy'}" style="width:${1177/w*100}%;left:${-x/w*100}%;top:${-y/h*100}%"></span>`;
+    const src = 'assets/ui/' + [time,x,y,w,h].join('_') + '.jpg';
+    return `<span class="clip" style="aspect-ratio:${w}/${h};${width ? 'width:'+width+'px;' : ''}"><img src="${src}" width="${w}" height="${h}" alt="${esc(alt)}" decoding="async" loading="eager" data-ui-image></span>`;
   }
   const cardArt = width => clip('21-44-35',130,372,914,574,width,'Дизайн картки');
   const mini = () => `<div class="mini-card">${cardArt()}<div class="card-copy"><strong><i class="visa">VISA</i> Картка для виплат</strong><div class="sub">···· 7253 | UA22 ···· 5214585</div><b>${formatDemoBalance()} UAH <small class="demo-tag">Демо</small></b></div></div>`;
@@ -166,7 +166,101 @@
   function history() {return `${head('Історія')}<div class="segment"><button class="active">${icon('clock')} Історія</button><button data-go="analytics">${icon('chart')} Аналітика</button></div><div class="search-line"><div class="input-wrap">${icon('search')}<input id="historySearch" placeholder="Пошук в історії" aria-label="Пошук в історії"></div></div><section class="panel" id="historyResults">${ticketRow()}</section>`;}
   const renderers={home,more,transport,topup,transfer,earn,envelopes,rewards,profile,analytics,autopay,iban,bus,mobile,payments,history};
   const pages=new Set([...Object.keys(renderers),'index']);
-  function render(){app.innerHTML=(renderers[page]||home)();if(saved('appTheme')==='light')app.classList.add('theme-light');}
+  const routeTitles = {home:'Головний',more:'Ще сервіси',transport:'Транспорт',topup:'Поповнити картку',transfer:'Переказ коштів',earn:'Зробив — Заробив',envelopes:'Конверти',rewards:'Привіт',profile:'Профіль',analytics:'Аналітика',autopay:'Автоплатежі',iban:'Переказ на IBAN',bus:'Транспорт',mobile:'Мобільний',payments:'Платежі',history:'Історія'};
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const tabOrder = ['home','earn','envelopes','rewards','more'];
+  let screenAnimation;
+  let navigationId = 0;
+  function render(direction = 0) {
+    screenAnimation?.cancel();
+    const oldNav = app.querySelector('.bottom-nav');
+    app.className = 'app';
+    const html = (renderers[page] || home)();
+    if (saved('appTheme') === 'light') app.classList.add('theme-light');
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const overlays = [...template.content.querySelectorAll('.bottom-nav,.sticky-bottom,.fab,.envelope-create')];
+    overlays.forEach(el => el.remove());
+    const view = document.createElement('main');
+    view.className = 'screen-view';
+    view.append(template.content);
+    app.replaceChildren(view);
+    overlays.forEach(el => {
+      if (el.matches('.bottom-nav') && oldNav) {
+        oldNav.innerHTML = el.innerHTML;
+        el = oldNav;
+      }
+      if (el.matches('.bottom-nav')) el.style.setProperty('--nav-index', Math.max(0, tabOrder.indexOf(page)));
+      app.append(el);
+    });
+    document.body.dataset.page = page;
+    document.title = routeTitles[page] || 'Приват24';
+    document.body.classList.toggle('scrolled', window.scrollY > 70);
+    if (!reducedMotion.matches && view.animate) {
+      screenAnimation = view.animate([
+        {opacity:0,transform:'translate3d(' + (direction * 18) + 'px,8px,0)'},
+        {opacity:1,transform:'translate3d(0,0,0)'}
+      ], {duration:240,easing:'cubic-bezier(.2,.75,.25,1)'});
+    }
+  }
+  function localRoute(href) {
+    const url = new URL(href, location.href);
+    if (url.origin !== location.origin || url.pathname.slice(0,url.pathname.lastIndexOf('/')+1) !== location.pathname.slice(0,location.pathname.lastIndexOf('/')+1)) return null;
+    const route = url.pathname.split('/').pop().replace(/\.html$/, '');
+    return Object.hasOwn(renderers, route) ? {url,route} : null;
+  }
+  function rememberScroll() {
+    window.history.replaceState({...window.history.state,ticketScroll:window.scrollY}, '', location.href);
+  }
+  function navigate(href, options = {}) {
+    const target = localRoute(href);
+    if (!target) { window.location.href = href; return; }
+    if (!checkAuth()) return;
+    if (!options.pop && target.url.href === location.href) return;
+    const previous = page;
+    closeDialog(); closeScanner();
+    if (!options.pop) {
+      rememberScroll();
+      window.history.pushState({ticketRoute:target.route,ticketScroll:0}, '', target.url.href);
+    }
+    page = target.route;
+    const fromTab = tabOrder.indexOf(previous), toTab = tabOrder.indexOf(page);
+    const direction = fromTab >= 0 && toTab >= 0 ? Math.sign(toTab-fromTab) : options.pop ? -1 : 1;
+    render(direction);
+    const id = ++navigationId;
+    window.scrollTo({top:options.scroll || 0,behavior:'instant'});
+    requestAnimationFrame(() => {
+      if (id !== navigationId) return;
+      window.scrollTo({top:options.scroll || 0,behavior:'instant'});
+      document.body.classList.toggle('scrolled',window.scrollY > 70);
+      const heading = app.querySelector('h1');
+      if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
+    });
+  }
+  if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+  window.history.replaceState({...window.history.state,ticketRoute:page,ticketScroll:window.scrollY}, '', location.href);
+  window.addEventListener('popstate', event => {
+    if (localRoute(location.href)) navigate(location.href,{pop:true,scroll:event.state?.ticketScroll || 0});
+    else location.reload();
+  });
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a[href]');
+    if (!link || link.target && link.target !== '_self' || link.hasAttribute('download') || !localRoute(link.href)) return;
+    event.preventDefault(); navigate(link.href);
+  });
+  document.addEventListener('error', event => {
+    const image = event.target;
+    if (!image.matches?.('img[data-ui-image]') || image.dataset.retried) return;
+    image.dataset.retried = '1';
+    const url = new URL(image.src,location.href); url.searchParams.set('retry','1');
+    image.src = url.href;
+  },true);
+  window.addEventListener('online', () => {
+    app.querySelectorAll('img[data-ui-image]').forEach(image => {
+      if (!image.naturalWidth) { image.removeAttribute('data-retried'); image.src = image.src; }
+    });
+  });
   let dialogPreviousFocus=null;
   function dialog(title,body,action='',label='Зрозуміло') {
     if(!document.querySelector('.dialog-backdrop'))dialogPreviousFocus=document.activeElement;
@@ -247,7 +341,7 @@
   window.addEventListener('pagehide',closeScanner);document.addEventListener('visibilitychange',()=>{if(document.hidden)closeScanner();else scheduleAuthCheck();});
   let headerScrolled=window.scrollY>70;
   document.body.classList.toggle('scrolled',headerScrolled);
-  window.addEventListener('scroll',()=>{const next=window.scrollY>70;if(next!==headerScrolled){headerScrolled=next;document.body.classList.toggle('scrolled',next);}},{passive:true});
+  window.addEventListener('scroll',()=>{const next=window.scrollY>70;headerScrolled=next;document.body.classList.toggle('scrolled',next);},{passive:true});
   window.addEventListener('storage',event=>{
     if(['authToken','authExpiresAt'].includes(event.key)){scheduleAuthCheck();return;}
     if(['demoBalanceCents','profileName','profileInitial'].includes(event.key)&&['home','profile','topup','transfer'].includes(page)&&!document.querySelector('.dialog-backdrop'))render();

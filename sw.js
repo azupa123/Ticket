@@ -1,5 +1,5 @@
 var CACHE_PREFIX = 'privat24-';
-var CACHE_NAME = CACHE_PREFIX + 'v14';
+var CACHE_NAME = CACHE_PREFIX + 'v15';
 var urlsToCache = [
   './coat.png',
   './icon-192.png',
@@ -34,7 +34,8 @@ self.addEventListener('fetch', function(event) {
   var cacheWrite = Promise.resolve();
   function networkResponse() {
     return fetch(request).then(function(result) {
-    if (result.ok && result.type === 'basic') {
+      if (!result.ok) throw new Error('Asset request failed: ' + result.status);
+    if (result.ok && result.type === 'basic' && (!/\.(png|jpg|jpeg|webp|gif|svg|ico)$/i.test(url.pathname) || (result.headers.get('content-type') || '').startsWith('image/'))) {
       var copy = result.clone();
       cacheWrite = caches.open(CACHE_NAME).then(function(cache) {
         return cache.put(request, copy);
@@ -45,7 +46,10 @@ self.addEventListener('fetch', function(event) {
   }
   function cachedResponse() {
     return caches.open(CACHE_NAME).then(function(cache) {
-      return cache.match(request);
+      return cache.match(request).then(function(cached) {
+        if (cached && /\.(png|jpg|jpeg|webp|gif|svg|ico)$/i.test(url.pathname) && !(cached.headers.get('content-type') || '').startsWith('image/')) return undefined;
+        return cached;
+      });
     }).catch(function() { return undefined; });
   }
   // Images and fonts are fixed within this cache version. Reuse them immediately.

@@ -1,0 +1,25 @@
+/* Shared motion keeps the ticket and login screens in sync with the app shell. */
+@view-transition { navigation: auto; }
+::view-transition-old(root),::view-transition-new(root){animation-duration:180ms;animation-timing-function:cubic-bezier(.2,.75,.25,1)}
+.screen-view{display:flow-root;min-width:0}
+.screen-view h1:focus{outline:none}
+.clip img[data-ui-image]{position:static;display:block;width:100%;height:100%;max-width:100%;object-fit:contain}
+.clip:has(img[data-ui-image]){background:transparent}
+.bottom-nav{isolation:isolate}
+.bottom-nav:before{content:'';position:absolute;z-index:-1;top:5px;bottom:5px;left:6px;width:calc((100% - 12px)/5);border-radius:24px;background:#68ca3015;transform:translateX(calc(var(--nav-index,0)*100%));transition:transform 240ms cubic-bezier(.2,.75,.25,1)}
+.bottom-nav a{transition:color 160ms ease}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:not(.balance-edit),.action,.service-tile,.transport-row{transition:transform 130ms ease,background-color 160ms ease}
+button:active,.action:active,.service-tile:active,.transport-row:active{transform:scale(.975)}
+.dialog-backdrop{animation:overlay-in 160ms ease both}
+.dialog{animation:sheet-in 240ms cubic-bezier(.2,.75,.25,1) both}
+.scanner-overlay{animation:overlay-in 180ms ease both}
+.segment button{transition:background-color 160ms ease,color 160ms ease}
+.app:has(.screen-view .earn-copy){background:#232323}
+.app:has(.screen-view .earn-copy):before{display:none}
+@keyframes overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes sheet-in{from{opacity:0;transform:translate3d(0,28px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+
+body:not([data-page]) .phone{animation:standalone-in 200ms ease both}
+@keyframes standalone-in{from{opacity:0}to{opacity:1}}
